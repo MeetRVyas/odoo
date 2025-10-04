@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h2">Welcome, {{ current_user.name }}! ({{ current_user.role }})</h1>
+    <form action="/logout" method="post">
+        <button type="submit" class="btn btn-danger">Logout</button>
+    </form>
+</div>
+
+{% if message %}
+<div class="alert alert-success" role="alert">
+    {{ message }}
+</div>
+{% endif %}
+{% if error %}
+<div class="alert alert-danger" role="alert">
+    {{ error }}
+</div>
+{% endif %}
+
+<!-- Submit New Expense (All Roles) -->
+<div class="card mb-4">
+    <div class="card-header">
+        Submit New Expense
+    </div>
+    <div class="card-body">
+        <form action="/expenses/create" method="post">
+            <div class="row">
+                <div class="col-md-3 mb-3">
+                    <label for="amount" class="form-label">Amount</label>
+                    <input type="number" step="0.01" class="form-control" id="amount" name="amount" required>
+                </div>
+                <div class="col-md-2 mb-3">
+                    <label for="currency" class="form-label">Currency (e.g. INR)</label>
+                    <input type="text" class="form-control" id="currency" name="currency" required>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label for="category" class="form-label">Category</label>
+                    <input type="text" class="form-control" id="category" name="category" required>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label for="expense_date" class="form-label">Expense Date</label>
+                    <input type="datetime-local" class="form-control" id="expense_date" name="expense_date" required>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label for="description" class="form-label">Description</label>
+                <textarea class="form-control" id="description" name="description" rows="2"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Submit Expense</button>
+        </form>
+    </div>
+</div>
+
+
+<!-- Expense History (All Roles) -->
+<h2 class="h4">My Expense History</h2>
+<div class="table-responsive">
+    <table class="table table-striped table-sm">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Category</th>
+                <th>Description</th>
+                <th>Amount</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for expense in my_expenses %}
+            <tr>
+                <td>{{ expense.expense_date.strftime('%Y-%m-%d') }}</td>
+                <td>{{ expense.category }}</td>
+                <td>{{ expense.description }}</td>
+                <td>{{ expense.amount }} {{ expense.currency }}</td>
+                <td>
+                    <span class="badge 
+                        {% if expense.status.name == 'Approved' %}bg-success
+                        {% elif expense.status.name == 'Rejected' %}bg-danger
+                        {% else %}bg-warning text-dark
+                        {% endif %}">
+                        {{ expense.status.name }}
+                    </span>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="5" class="text-center">You have not submitted any expenses yet.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+
+<!-- Approvals to Review (Manager & Admin only) -->
+{% if current_user.role in ['Manager', 'Admin'] %}
+<h2 class="h4 mt-5">Approvals to Review</h2>
+<div class="table-responsive">
+    <table class="table table-striped table-sm">
+        <thead>
+            <tr>
+                <th>Employee</th>
+                <th>Date</th>
+                <th>Category</th>
+                <th>Amount</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for expense in team_expenses %}
+            <tr>
+                <td>{{ expense.owner.name }}</td>
+                <td>{{ expense.expense_date.strftime('%Y-%m-%d') }}</td>
+                <td>{{ expense.category }}</td>
+                <td>{{ expense.amount }} {{ expense.currency }}</td>
+                <td>
+                    <form action="/expenses/{{ expense.id }}/approve" method="post" class="d-inline">
+                        <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                    </form>
+                    <form action="/expenses/{{ expense.id }}/reject" method="post" class="d-inline">
+                        <button type="submit" class="btn btn-sm btn-danger">Reject</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="5" class="text-center">No pending approvals for your team.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+
+<!-- Manage Users (Admin only) -->
+{% if current_user.role == 'Admin' %}
+<div class="d-flex justify-content-between align-items-center">
+    <h2 class="h4 mt-5">Manage Users</h2>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createUserModal">
+        + Create New User
+    </button>
+</div>
+<div class="table-responsive">
+    <table class="table table-striped table-sm">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Manager</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for user in all_users %}
+            <tr>
+                <td>{{ user.name }}</td>
+                <td>{{ user.email }}</td>
+                <td>{{ user.role.name }}</td>
+                <td>{{ user.manager.name if user.manager else 'N/A' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- User Creation -->
+<div class="modal fade" id="createUserModal" tabindex="-1" aria-labelledby="createUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="createUserModalLabel">Create New User</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="/users/create" method="post">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="name" class="form-label">Full Name</label>
+                        <input type="text" class="form-control" name="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Email</label>
+                        <input type="email" class="form-control" name="email" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Password</label>
+                        <input type="password" class="form-control" name="password" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="role" class="form-label">Role</label>
+                        <select class="form-select" name="role" required>
+                            <option value="Employee">Employee</option>
+                            <option value="Manager">Manager</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="manager_id" class="form-label">Assign Manager (Optional)</label>
+                        <select class="form-select" name="manager_id">
+                            <option value="">None</option>
+                            {% for manager in all_users %}
+                                {% if manager.role in ['Manager', 'Admin'] %}
+                                <option value="{{ manager.id }}">{{ manager.name }}</option>
+                                {% endif %}
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-primary">Create User</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
